@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+
+public class SimpleParticlePlayer : MonoBehaviour
+{
+   
+    public TextAsset dataFile;
+
+    public float particleScale = 0.15f;
+
+    public float framesPerSecond = 30f;
+
+    public bool loop = true;
+
+    // Key   = particle ID (e.g. 0, 1, 2 ...)
+    // Value = ordered list of that particle's positions, one per frame.
+    private Dictionary<int, List<Vector3>> paths = new Dictionary<int, List<Vector3>>();
+    // Key   = particle ID
+    // Value = the Transform (position handle) of that particle's sphere.
+    private Dictionary<int, Transform> particles = new Dictionary<int, Transform>();
+    private int maxFrameCount;
+    private float timer;
+
+    void Start()
+    {
+        ReadFile();       
+        SpawnParticles(); 
+
+
+    
+    void Update()
+    {
+        
+        if (maxFrameCount == 0) return;
+
+        
+        timer += Time.deltaTime * framesPerSecond;
+        if (timer >= maxFrameCount)
+        {
+            //either restart from zero (looping), or freeze at the end.
+            timer = loop ? 0f : maxFrameCount - 1;
+        }
+
+        // Split the clock into a whole frame number and a leftover fraction.
+        // Example: timer = 517.3
+        //   frameIndex = 517       (the frame we're currently at or just past)
+        //   t          = 0.3       (30% of the way to the next frame)
+        int frameIndex = Mathf.FloorToInt(timer);
+        float t = timer - frameIndex;
+
+        // Move every particle based on where the clock currently is.
+        foreach (var kvp in particles)
+        {
+            List<Vector3> path = paths[kvp.Key];
+            Transform particle = kvp.Value;
+
+            // Figure out which two stored positions we should blend between:
+            // 'a' = the current frame's position, 'b' = the next frame's position.
+            // Mathf.Min(..., path.Count - 1) stops us from reading past the
+            // end of the list if this particle's path is shorter than others.
+            int a = Mathf.Min(frameIndex, path.Count - 1);
+            int b = Mathf.Min(frameIndex + 1, path.Count - 1);
+
+            // Smoothly slide the sphere between position 'a' and position 'b',
+            // using 't' as how far along that blend we are.
+            // This avoids the particle visibly "teleporting" frame to frame.
+            particle.position = Vector3.Lerp(path[a], path[b], t);
+        }
+    }
+
+
+    
+    // plain text  -->  numbers  -->  grouped by particle.
+    private void ReadFile()
+    {
+        string[] lines = dataFile.text.Split('\n');
+        foreach (string rawLine in lines)
+        {
+            string line = rawLine.Trim();
+            if (line == "") continue;
+            string[] parts = line.Split(',');
+            if (parts.Length < 5) continue;
+            int particleId = int.Parse(parts[0]);
+            float x = float.Parse(parts[2]);
+            float y = float.Parse(parts[3]);
+            float z = float.Parse(parts[4]);
+            if (!paths.ContainsKey(particleId))
+                paths[particleId] = new List<Vector3>();
+            paths[particleId].Add(new Vector3(x, y, z));
+            if (paths[particleId].Count > maxFrameCount)
+                maxFrameCount = paths[particleId].Count;
+        }
+    }
+
+    private void SpawnParticles()
+    {
+        // Go through every particle we found while reading the file. Creates sphere shape and name
+        foreach (var kvp in paths)
+        {
+            GameObject sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            sphere.transform.localScale = Vector3.one * particleScale;
+            sphere.transform.position = kvp.Value[0];
+            sphere.name = "Particle_" + kvp.Key;
+            particles[kvp.Key] = sphere.transform;
+        }
+    }
+}
