@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class SimpleParticlePlayer : MonoBehaviour
 {
-   
+
     public TextAsset dataFile;
 
     public float particleScale = 0.15f;
@@ -12,6 +12,8 @@ public class SimpleParticlePlayer : MonoBehaviour
     public float framesPerSecond = 30f;
 
     public bool loop = true;
+
+    public float positionScale = 5f;
 
     // Key   = particle ID (e.g. 0, 1, 2 ...)
     // Value = ordered list of that particle's positions, one per frame.
@@ -24,53 +26,54 @@ public class SimpleParticlePlayer : MonoBehaviour
 
     void Start()
     {
-        ReadFile();       
-        SpawnParticles(); 
+        ReadFile();
+        SpawnParticles();
 
 
-    
-    void Update()
-    {
-        
-        if (maxFrameCount == 0) return;
 
-        
-        timer += Time.deltaTime * framesPerSecond;
-        if (timer >= maxFrameCount)
+        void Update()
         {
-            //either restart from zero (looping), or freeze at the end.
-            timer = loop ? 0f : maxFrameCount - 1;
-        }
 
-        // Split the clock into a whole frame number and a leftover fraction.
-        // Example: timer = 517.3
-        //   frameIndex = 517       (the frame we're currently at or just past)
-        //   t          = 0.3       (30% of the way to the next frame)
-        int frameIndex = Mathf.FloorToInt(timer);
-        float t = timer - frameIndex;
+            if (maxFrameCount == 0) return;
 
-        // Move every particle based on where the clock currently is.
-        foreach (var kvp in particles)
-        {
-            List<Vector3> path = paths[kvp.Key];
-            Transform particle = kvp.Value;
 
-            // Figure out which two stored positions we should blend between:
-            // 'a' = the current frame's position, 'b' = the next frame's position.
-            // Mathf.Min(..., path.Count - 1) stops us from reading past the
-            // end of the list if this particle's path is shorter than others.
-            int a = Mathf.Min(frameIndex, path.Count - 1);
-            int b = Mathf.Min(frameIndex + 1, path.Count - 1);
+            timer += Time.deltaTime * framesPerSecond;
+            if (timer >= maxFrameCount)
+            {
+                //either restart from zero (looping), or freeze at the end.
+                timer = loop ? 0f : maxFrameCount - 1;
+            }
 
-            // Smoothly slide the sphere between position 'a' and position 'b',
-            // using 't' as how far along that blend we are.
-            // This avoids the particle visibly "teleporting" frame to frame.
-            particle.position = Vector3.Lerp(path[a], path[b], t);
+            // Split the clock into a whole frame number and a leftover fraction.
+            // Example: timer = 517.3
+            //   frameIndex = 517       (the frame we're currently at or just past)
+            //   t          = 0.3       (30% of the way to the next frame)
+            int frameIndex = Mathf.FloorToInt(timer);
+            float t = timer - frameIndex;
+
+            // Move every particle based on where the clock currently is.
+            foreach (var kvp in particles)
+            {
+                List<Vector3> path = paths[kvp.Key];
+                Transform particle = kvp.Value;
+
+                // Figure out which two stored positions we should blend between:
+                // 'a' = the current frame's position, 'b' = the next frame's position.
+                // Mathf.Min(..., path.Count - 1) stops us from reading past the
+                // end of the list if this particle's path is shorter than others.
+                int a = Mathf.Min(frameIndex, path.Count - 1);
+                int b = Mathf.Min(frameIndex + 1, path.Count - 1);
+
+                // Smoothly slide the sphere between position 'a' and position 'b',
+                // using 't' as how far along that blend we are.
+                // This avoids the particle visibly "teleporting" frame to frame.
+                particle.position = Vector3.Lerp(path[a], path[b], t);
+            }
         }
     }
 
 
-    
+
     // plain text  -->  numbers  -->  grouped by particle.
     private void ReadFile()
     {
@@ -81,10 +84,10 @@ public class SimpleParticlePlayer : MonoBehaviour
             if (line == "") continue;
             string[] parts = line.Split(',');
             if (parts.Length < 5) continue;
-            int particleId = int.Parse(parts[0]);
-            float x = float.Parse(parts[2]);
-            float y = float.Parse(parts[3]);
-            float z = float.Parse(parts[4]);
+            int particleId = int.Parse(parts[1]);
+            float x = float.Parse(parts[2]) * positionScale;
+            float y = float.Parse(parts[3]) * positionScale;
+            float z = float.Parse(parts[4]) * positionScale;
             if (!paths.ContainsKey(particleId))
                 paths[particleId] = new List<Vector3>();
             paths[particleId].Add(new Vector3(x, y, z));
@@ -99,6 +102,7 @@ public class SimpleParticlePlayer : MonoBehaviour
         foreach (var kvp in paths)
         {
             GameObject sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            sphere.GetComponent<Renderer>().material.color = Color.black;
             sphere.transform.localScale = Vector3.one * particleScale;
             sphere.transform.position = kvp.Value[0];
             sphere.name = "Particle_" + kvp.Key;
